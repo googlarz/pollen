@@ -4,7 +4,7 @@ description: >
   Pollen & hay fever skill. Fetches real-time pollen + weather for any city, tracks
   attack history with symptom + medication logging, advises on window open/close
   times, computes cumulative 72h exposure, flags outdoor calendar events, and
-  correlates attack patterns with Suunto HRV/resting heart rate data.
+  correlates attack patterns with wearable HRV/resting heart rate data.
   Covers: grass, birch, alder, mugwort, ragweed, olive pollen.
 triggers:
   - /pollen
@@ -105,10 +105,10 @@ the full pollen table.
 
 ---
 
-## Flow: Correlation with Suunto / wearable data
+## Flow: Correlation with wearable data
 
-Triggered by: "correlate allergy", "allergy and HRV", "does pollen affect my recovery",
-"Suunto correlation", `/pollen correlate`
+Triggered by: "correlate pollen", "pollen and HRV", "does pollen affect my recovery",
+`/pollen correlate`
 
 1. Export attack data:
    ```bash
@@ -120,19 +120,15 @@ Triggered by: "correlate allergy", "allergy and HRV", "does pollen affect my rec
    > "No attacks logged yet. Log your first attack to start building the correlation dataset."
    Stop here.
 
-3. Fetch matching health metrics from the wearable MCP. Use the `start` and `end` dates
-   from the correlate JSON output. Request:
+3. Fetch matching health metrics from the connected wearable MCP. Use the `start` and `end`
+   dates from the correlate JSON output. Request:
    - `hrv` — HRV SDNN (ms); inflammation marker
    - `resting_heart_rate` — elevated on allergy/inflammation days
    - `sleep_duration` — poor sleep both causes and is caused by allergy symptoms
 
-   Call: `mcp__cca39927-dbf7-4a56-839d-b62d517f944d__query_metrics` with:
-   - `metrics: ["hrv", "resting_heart_rate", "sleep_duration"]`
-   - `start`: date_range.start from correlate output
-   - `end`: date_range.end
-
-   If no Suunto data available yet, offer:
-   > "No wearable data found. Connect your Suunto with: /pollen connect-suunto"
+   Use whatever wearable MCP tool is available in the user's environment that exposes
+   `query_metrics` or equivalent. If no wearable MCP is connected, offer:
+   > "No wearable MCP found. Connect a fitness tracker to enable HRV correlation."
 
 4. Overlay the two datasets. For each attack date:
    - Was HRV below average on that day or the day before?
@@ -141,7 +137,7 @@ Triggered by: "correlate allergy", "allergy and HRV", "does pollen affect my rec
 
 5. Display:
    ```
-   📊 Allergy × Suunto correlation (N attacks, DATE–DATE)
+   📊 Pollen × wearable correlation (N attacks, DATE–DATE)
 
    Attack days vs your baseline:
      HRV:              −12% on attack days (baseline 58ms → 51ms)
@@ -156,13 +152,6 @@ Triggered by: "correlate allergy", "allergy and HRV", "does pollen affect my rec
    ```
 
 6. If too few attacks for meaningful stats (< 5), say so clearly.
-
----
-
-## Flow: Connect Suunto (`/pollen connect-suunto`)
-
-Call: `mcp__cca39927-dbf7-4a56-839d-b62d517f944d__connect_wearable` with `provider: "SUUNTO"`
-This returns an OAuth URL. Show it to the user: "Open this link to authorise Suunto access."
 
 ---
 
@@ -211,7 +200,7 @@ Use `mcp__scheduled-tasks__create_scheduled_task` with:
 ### Weekly correlation report (Monday 9am, remote agent)
 Use the `/schedule` skill to create a weekly remote agent routine:
 - **When**: Every Monday at 9am
-- **Task**: Run `/pollen correlate` — fetch attack log + Suunto HRV data for the past week,
+- **Task**: Run `/pollen correlate` — fetch attack log + wearable HRV data for the past week,
   generate a correlation summary, store to `~/.claude/skills/pollen/weekly_report.md`
 - **Label**: "Weekly pollen × HRV report"
 
